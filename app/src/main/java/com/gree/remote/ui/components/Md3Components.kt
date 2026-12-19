@@ -1,5 +1,15 @@
 package com.gree.remote.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,7 +66,12 @@ fun AdaptiveAppScaffold(
     val useRail = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact &&
         windowSizeClass.heightSizeClass != WindowHeightSizeClass.Compact
 
-    Row(modifier = modifier.fillMaxSize()) {
+    val sides = if (useRail) WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom else WindowInsetsSides.Horizontal
+    Row(
+        modifier = modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),
+    ) {
         if (useRail) {
             NavigationRail(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -67,7 +82,7 @@ fun AdaptiveAppScaffold(
                     NavigationRailItem(
                         selected = selectedTab == index,
                         onClick = { onTabSelected(index) },
-                        icon = { Icon(dest.icon, contentDescription = dest.label) },
+                        icon = { Icon(dest.icon, contentDescription = null) },
                         label = { Text(dest.label) },
                     )
                 }
@@ -85,7 +100,7 @@ fun AdaptiveAppScaffold(
                         NavigationBarItem(
                             selected = selectedTab == index,
                             onClick = { onTabSelected(index) },
-                            icon = { Icon(dest.icon, contentDescription = dest.label) },
+                            icon = { Icon(dest.icon, contentDescription = null) },
                             label = { Text(dest.label) },
                         )
                     }
@@ -119,7 +134,7 @@ fun EditorialPage(
             modifier = Modifier
                 .fillMaxHeight()
                 .widthIn(max = ContentMaxWidth)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = if (LocalConfiguration.current.screenWidthDp >= 600) 24.dp else 16.dp),
         ) {
             content()
         }
@@ -132,8 +147,8 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.semantics { heading() },
     )
 }
 
@@ -146,13 +161,14 @@ fun EditorialCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    // 统一使用 surfaceContainerLow：light 下略高于页面底、dark 下略高于 surface，
-    // 与 Shirone 的 tonal surface 层级一致，且不依赖硬编码明暗判断。
+    val scheme = MaterialTheme.colorScheme
+    val dark = scheme.surface.luminance() < scheme.onSurface.luminance()
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest,
+            contentColor = scheme.onSurface,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
@@ -168,7 +184,7 @@ fun StatusBadge(
     tone: StatusTone = StatusTone.Neutral,
 ) {
     val (container, content) = when (tone) {
-        StatusTone.Success -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+        StatusTone.Success -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
         StatusTone.Error -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
         StatusTone.Neutral -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
     }

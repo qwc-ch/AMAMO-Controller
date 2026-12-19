@@ -22,8 +22,11 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import com.gree.remote.ui.components.ChoiceStrip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,7 +50,7 @@ import com.gree.remote.ui.theme.PillShape
 private val settingsTabs = listOf("通用", "云端账号", "关于")
 
 /**
- * 设置页：内部三个子分页（TabRow）。
+ * 设置页：内部三个子分页。
  * - 通用：动态取色（Material You）；
  * - 云端账号：登录/登出、云端设备列表；
  * - 关于：版本与参考实现。
@@ -57,36 +60,27 @@ fun SettingsScreen(vm: SettingsViewModel) {
     val s by vm.state.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
+    val sections = rememberSaveableStateHolder()
     EditorialPage {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()),
         ) {
-            Spacer(Modifier.height(8.dp))
-            TabRow(
-                selectedTabIndex = tab,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                settingsTabs.forEachIndexed { index, label ->
-                    Tab(
-                        selected = tab == index,
-                        onClick = { tab = index },
-                        text = { Text(label) },
-                    )
-                }
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                when (tab) {
-                    0 -> GeneralTab(s, vm)
-                    1 -> CloudAccountTab(s, vm)
-                    else -> AboutTab()
+            sections.SaveableStateProvider(tab) {
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        .padding(vertical = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Text("设置", style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                    ChoiceStrip(settingsTabs, tab) { tab = it }
+                    when (tab) {
+                        0 -> GeneralTab(s, vm)
+                        1 -> CloudAccountTab(s, vm)
+                        else -> AboutTab()
+                    }
                 }
             }
         }
@@ -200,7 +194,7 @@ private fun CloudAccountTab(s: SettingsUiState, vm: SettingsViewModel) {
             }
             Spacer(Modifier.height(12.dp))
             Text(
-                "云端控制端点待定案，控制请用局域网直连。",
+                "云端仅同步设备列表。遥控空调时，请连接同一局域网。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -261,7 +255,7 @@ private fun LoginDialog(
         onDismissRequest = onDismiss,
         title = { Text("登录格力云", style = MaterialTheme.typography.headlineSmall) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = user,
                     onValueChange = { user = it },
@@ -275,6 +269,8 @@ private fun LoginDialog(
                     value = pwd,
                     onValueChange = { pwd = it },
                     label = { Text("密码") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     singleLine = true,
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),

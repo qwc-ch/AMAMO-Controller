@@ -2,7 +2,11 @@ package com.gree.remote.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import android.os.Build
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.gree.remote.ui.components.ChoiceStrip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,9 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -63,12 +64,17 @@ fun DisplaySettingsPanel(
             Column(Modifier.weight(1f)) {
                 Text("自定义主题配色", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (custom) "使用下方色相/样式/规格生成配色" else "跟随系统壁纸（Material You）",
+                    when {
+                        custom -> "使用下方选择的主题色和样式"
+                        Build.VERSION.SDK_INT >= 31 -> "跟随系统壁纸配色"
+                        else -> "使用应用配色"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = custom, onCheckedChange = onCustomChange)
+            Switch(checked = custom, onCheckedChange = onCustomChange,
+                modifier = Modifier.semantics { contentDescription = "自定义主题配色" })
         }
         TextButton(
             onClick = onReset,
@@ -99,6 +105,7 @@ fun DisplaySettingsPanel(
                 )
             }
             Slider(
+                modifier = Modifier.semantics { contentDescription = "主题色相" },
                 value = prefs.hue,
                 onValueChange = onHueChange,
                 valueRange = 0f..360f,
@@ -133,30 +140,20 @@ fun DisplaySettingsPanel(
 
         // 3. 颜色规格
         SettingBlock(title = "颜色规格") {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                val labels = listOf("2021", "2025")
-                labels.forEachIndexed { index, label ->
-                    SegmentedButton(
-                        selected = if (index == 0) !prefs.spec2025 else prefs.spec2025,
-                        onClick = { onSpecChange(index == 1) },
-                        shape = SegmentedButtonDefaults.itemShape(index, labels.size),
-                        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                    )
-                }
-            }
+            ChoiceStrip(listOf("2021", "2025"), if (prefs.spec2025) 1 else 0) { onSpecChange(it == 1) }
         }
 
         // 4. 页面背景
         SettingBlock(title = "页面背景") {
             SegmentedChoice(
-                options = listOf("none" to "纯色", "banner" to "渐变 Banner"),
+                options = listOf("none" to "纯色", "banner" to "顶部渐变"),
                 selected = prefs.wallpaperMode,
                 onSelect = onWallpaperChange,
             )
         }
 
         // 5. 布局
-        SettingBlock(title = "布局") {
+        SettingBlock(title = "更多功能布局") {
             SegmentedChoice(
                 options = listOf("list" to "单列", "grid" to "网格"),
                 selected = prefs.layoutMode,
@@ -193,6 +190,8 @@ fun DisplaySettingsPanel(
                 )
             }
             Slider(
+                modifier = Modifier.semantics { contentDescription = "纹理浓度" },
+                enabled = prefs.texturePreset != "none",
                 value = prefs.textureOpacity,
                 onValueChange = onTextureOpacityChange,
                 valueRange = 0f..1f,
@@ -203,7 +202,8 @@ fun DisplaySettingsPanel(
         SettingBlock(title = "减少运动") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("关闭温度弹跳动效", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Switch(checked = prefs.reduceMotion, onCheckedChange = onReduceMotionChange)
+                Switch(checked = prefs.reduceMotion, onCheckedChange = onReduceMotionChange,
+                    modifier = Modifier.semantics { contentDescription = "减少运动" })
             }
         }
     }
@@ -223,15 +223,8 @@ private fun SegmentedChoice(
     selected: String,
     onSelect: (String) -> Unit,
 ) {
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, (value, label) ->
-            SegmentedButton(
-                selected = selected == value,
-                onClick = { onSelect(value) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-            )
-        }
+    ChoiceStrip(options.map { it.second }, options.indexOfFirst { it.first == selected }) {
+        onSelect(options[it].first)
     }
 }
 
@@ -256,7 +249,7 @@ private fun StyleCell(
                 if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                 RoundedCornerShape(12.dp),
             )
-            .clickable(role = Role.RadioButton) { onClick() }
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -294,7 +287,7 @@ private fun TextureCell(
                 if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                 RoundedCornerShape(12.dp),
             )
-            .clickable(role = Role.RadioButton) { onClick() }
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
             .padding(8.dp),
         contentAlignment = Alignment.Center,
     ) {
