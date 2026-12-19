@@ -7,7 +7,6 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 
@@ -42,14 +41,12 @@ fun GreeRemoteTheme(
     val colorScheme = when {
         useSystemDynamic ->
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        else -> remember(displayPrefs.hue, darkTheme, displayPrefs.colorStyle, displayPrefs.spec2025) {
-            ThemeEngine.colorScheme(
-                hue = displayPrefs.hue,
-                isDark = darkTheme,
-                style = displayPrefs.colorStyle,
-                spec2025 = displayPrefs.spec2025,
-            )
-        }
+        else -> ThemeEngine.colorScheme(
+            hue = displayPrefs.hue,
+            isDark = darkTheme,
+            style = displayPrefs.colorStyle,
+            spec2025 = displayPrefs.spec2025,
+        )
     }
 
     CompositionLocalProvider(LocalDisplayPrefs provides displayPrefs) {

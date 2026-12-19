@@ -15,18 +15,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.activity.compose.BackHandler
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -34,23 +34,21 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gree.remote.ui.components.EditorialCard
 import com.gree.remote.ui.components.EditorialPage
@@ -58,56 +56,51 @@ import com.gree.remote.ui.components.SectionLabel
 import com.gree.remote.ui.components.StatusBadge
 import com.gree.remote.ui.components.StatusTone
 import com.gree.remote.ui.theme.PillShape
-import com.gree.remote.ui.theme.isDarkTheme
 
-enum class SettingsPage(val title: String, val icon: ImageVector) {
-    DISPLAY("主题配色", Icons.Filled.Settings),
-    ACCOUNT("账号登录", Icons.Filled.AccountCircle),
-    ABOUT("关于", Icons.Filled.Info),
-}
+private data class SettingsItem(val title: String, val icon: ImageVector, val summary: String)
 
+/**
+ * 设置页：菜单 + 二级详情页。
+ * 导航用最简单的 Int 状态 + when，与原始版本 Tab 切换机制一致，避免额外重组。
+ */
 @Composable
 fun SettingsScreen(vm: SettingsViewModel) {
     val s by vm.state.collectAsState()
-    val sections = rememberSaveableStateHolder()
-    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    // -1 = 菜单；0/1/2 = 三个详情页。用 Int 而非 enum，避免 rememberSaveable 保存带 ImageVector 的对象。
+    var page by rememberSaveable { mutableIntStateOf(-1) }
 
-    // 停在设置主列表时就预加载配色预览；进入“主题配色”时无需再同步计算。
-    if (page == null || page == SettingsPage.DISPLAY) {
-        val dark = isDarkTheme()
-        LaunchedEffect(vm, s.displayPrefs.hue, dark) {
-            vm.preparePreviews(s.displayPrefs.hue, dark)
-        }
-    }
-    BackHandler(enabled = page != null) { page = null }
     EditorialPage {
-        sections.SaveableStateProvider(page?.name ?: "menu") {
-            Column(
-                modifier = Modifier.fillMaxSize()
-                    .padding(top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding())
-                    .verticalScroll(rememberScrollState()).padding(vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (page != null) {
-                        IconButton(onClick = { page = null }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回设置")
-                        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding())
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (page >= 0) {
+                    IconButton(onClick = { page = -1 }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回设置")
                     }
-                    Text(page?.title ?: "设置", style = MaterialTheme.typography.headlineLarge,
-                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { heading() })
                 }
-                when (page) {
-                    null -> SettingsMenu(s) { page = it }
-                    SettingsPage.DISPLAY -> GeneralTab(s, vm)
-                    SettingsPage.ACCOUNT -> CloudAccountTab(s, vm)
-                    SettingsPage.ABOUT -> AboutTab()
-                }
+                Text(
+                    if (page < 0) "设置" else menuItems[page].title,
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+            when (page) {
+                -1 -> SettingsMenu { page = it }
+                0 -> GeneralTab(s, vm)
+                1 -> CloudAccountTab(s, vm)
+                2 -> AboutTab()
             }
         }
     }
 
-    if (page == SettingsPage.ACCOUNT && s.showLogin) {
+    if (page == 1 && s.showLogin) {
         LoginDialog(
             busy = s.loginBusy,
             error = s.loginError,
@@ -117,28 +110,25 @@ fun SettingsScreen(vm: SettingsViewModel) {
     }
 }
 
+private val menuItems = listOf(
+    SettingsItem("主题配色", Icons.Filled.Settings, "颜色、背景、布局与动效"),
+    SettingsItem("账号登录", Icons.Filled.AccountCircle, "登录格力云，同步设备列表"),
+    SettingsItem("关于", Icons.Filled.Info, "应用版本与致谢"),
+)
+
 @Composable
-private fun SettingsMenu(state: SettingsUiState, onOpen: (SettingsPage) -> Unit) {
+private fun SettingsMenu(onOpen: (Int) -> Unit) {
     EditorialCard {
-        SettingsPage.entries.forEach { entry ->
+        menuItems.forEachIndexed { index, item ->
             Row(
-                modifier = Modifier.fillMaxWidth().clickable { onOpen(entry) }.padding(20.dp),
+                modifier = Modifier.fillMaxWidth().clickable { onOpen(index) }.padding(20.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(entry.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(item.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)) {
-                    Text(entry.title, style = MaterialTheme.typography.titleMedium)
-                    val summary = when (entry) {
-                        SettingsPage.DISPLAY -> "颜色、背景、布局与动效"
-                        SettingsPage.ACCOUNT -> when {
-                            state.checkingAccount -> "正在读取账号状态…"
-                            state.cloudLoggedIn -> "已登录格力云"
-                            else -> "登录格力云，同步设备列表"
-                        }
-                        SettingsPage.ABOUT -> "应用版本与致谢"
-                    }
-                    Text(summary, style = MaterialTheme.typography.bodySmall,
+                    Text(item.title, style = MaterialTheme.typography.titleMedium)
+                    Text(item.summary, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
@@ -151,11 +141,9 @@ private fun SettingsMenu(state: SettingsUiState, onOpen: (SettingsPage) -> Unit)
 
 @Composable
 private fun GeneralTab(s: SettingsUiState, vm: SettingsViewModel) {
-    val previews by vm.previews.collectAsState()
     SettingCard(title = "显示设置") {
         DisplaySettingsPanel(
             prefs = s.displayPrefs,
-            previews = previews,
             custom = s.displayCustom,
             dirty = vm.isDisplayDirty(),
             onCustomChange = vm::setDisplayCustom,
@@ -177,9 +165,7 @@ private fun GeneralTab(s: SettingsUiState, vm: SettingsViewModel) {
 @Composable
 private fun CloudAccountTab(s: SettingsUiState, vm: SettingsViewModel) {
     SettingCard(title = "格力云账号") {
-        if (s.checkingAccount) {
-            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-        } else if (!s.cloudLoggedIn) {
+        if (!s.cloudLoggedIn) {
             Text(
                 "未登录。局域网直连无需账号；登录仅用于同步云端设备列表。",
                 style = MaterialTheme.typography.bodyMedium,
@@ -228,9 +214,7 @@ private fun CloudAccountTab(s: SettingsUiState, vm: SettingsViewModel) {
             }
             s.cloudDevices.forEach { dev ->
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -324,10 +308,10 @@ private fun LoginDialog(
                     value = pwd,
                     onValueChange = { pwd = it },
                     label = { Text("密码") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     singleLine = true,
                     enabled = !busy,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 error?.let {
@@ -340,10 +324,7 @@ private fun LoginDialog(
             if (busy) {
                 CircularProgressIndicator(modifier = Modifier.size(24.dp))
             } else {
-                Button(
-                    onClick = { onLogin(user, pwd) },
-                    shape = PillShape,
-                ) { Text("登录") }
+                Button(onClick = { onLogin(user, pwd) }, shape = PillShape) { Text("登录") }
             }
         },
         dismissButton = {
