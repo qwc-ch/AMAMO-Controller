@@ -42,10 +42,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +58,7 @@ import com.gree.remote.ui.components.SectionLabel
 import com.gree.remote.ui.components.StatusBadge
 import com.gree.remote.ui.components.StatusTone
 import com.gree.remote.ui.theme.PillShape
+import com.gree.remote.ui.theme.isDarkTheme
 
 enum class SettingsPage(val title: String, val icon: ImageVector) {
     DISPLAY("主题配色", Icons.Filled.Settings),
@@ -64,10 +67,19 @@ enum class SettingsPage(val title: String, val icon: ImageVector) {
 }
 
 @Composable
-fun SettingsScreen(vm: SettingsViewModel, page: SettingsPage?, navigate: (SettingsPage?) -> Unit) {
+fun SettingsScreen(vm: SettingsViewModel) {
     val s by vm.state.collectAsState()
     val sections = rememberSaveableStateHolder()
-    BackHandler(enabled = page != null) { navigate(null) }
+    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+
+    // 停在设置主列表时就预加载配色预览；进入“主题配色”时无需再同步计算。
+    if (page == null || page == SettingsPage.DISPLAY) {
+        val dark = isDarkTheme()
+        LaunchedEffect(vm, s.displayPrefs.hue, dark) {
+            vm.preparePreviews(s.displayPrefs.hue, dark)
+        }
+    }
+    BackHandler(enabled = page != null) { page = null }
     EditorialPage {
         sections.SaveableStateProvider(page?.name ?: "menu") {
             Column(
@@ -78,7 +90,7 @@ fun SettingsScreen(vm: SettingsViewModel, page: SettingsPage?, navigate: (Settin
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (page != null) {
-                        IconButton(onClick = { navigate(null) }) {
+                        IconButton(onClick = { page = null }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回设置")
                         }
                     }
@@ -86,7 +98,7 @@ fun SettingsScreen(vm: SettingsViewModel, page: SettingsPage?, navigate: (Settin
                         color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { heading() })
                 }
                 when (page) {
-                    null -> SettingsMenu(s) { navigate(it) }
+                    null -> SettingsMenu(s) { page = it }
                     SettingsPage.DISPLAY -> GeneralTab(s, vm)
                     SettingsPage.ACCOUNT -> CloudAccountTab(s, vm)
                     SettingsPage.ABOUT -> AboutTab()
@@ -119,7 +131,11 @@ private fun SettingsMenu(state: SettingsUiState, onOpen: (SettingsPage) -> Unit)
                     Text(entry.title, style = MaterialTheme.typography.titleMedium)
                     val summary = when (entry) {
                         SettingsPage.DISPLAY -> "颜色、背景、布局与动效"
-                        SettingsPage.ACCOUNT -> if (state.cloudLoggedIn) "已登录格力云" else "登录格力云，同步设备列表"
+                        SettingsPage.ACCOUNT -> when {
+                            state.checkingAccount -> "正在读取账号状态…"
+                            state.cloudLoggedIn -> "已登录格力云"
+                            else -> "登录格力云，同步设备列表"
+                        }
                         SettingsPage.ABOUT -> "应用版本与致谢"
                     }
                     Text(summary, style = MaterialTheme.typography.bodySmall,
@@ -135,9 +151,11 @@ private fun SettingsMenu(state: SettingsUiState, onOpen: (SettingsPage) -> Unit)
 
 @Composable
 private fun GeneralTab(s: SettingsUiState, vm: SettingsViewModel) {
+    val previews by vm.previews.collectAsState()
     SettingCard(title = "显示设置") {
         DisplaySettingsPanel(
             prefs = s.displayPrefs,
+            previews = previews,
             custom = s.displayCustom,
             dirty = vm.isDisplayDirty(),
             onCustomChange = vm::setDisplayCustom,
@@ -159,7 +177,9 @@ private fun GeneralTab(s: SettingsUiState, vm: SettingsViewModel) {
 @Composable
 private fun CloudAccountTab(s: SettingsUiState, vm: SettingsViewModel) {
     SettingCard(title = "格力云账号") {
-        if (!s.cloudLoggedIn) {
+        if (s.checkingAccount) {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+        } else if (!s.cloudLoggedIn) {
             Text(
                 "未登录。局域网直连无需账号；登录仅用于同步云端设备列表。",
                 style = MaterialTheme.typography.bodyMedium,
