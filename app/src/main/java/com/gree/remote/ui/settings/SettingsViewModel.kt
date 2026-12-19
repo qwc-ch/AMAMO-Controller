@@ -1,10 +1,16 @@
 package com.gree.remote.ui.settings
 
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gree.remote.AppContainer
 import com.gree.remote.data.model.AcDevice
 import com.gree.remote.ui.theme.DisplayPrefs
+import com.gree.remote.ui.theme.ThemeEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,6 +19,7 @@ import kotlinx.coroutines.launch
 
 data class SettingsUiState(
     // 云端账号
+    val checkingAccount: Boolean = true,
     val cloudLoggedIn: Boolean = false,
     val cloudLoading: Boolean = false,
     val cloudDevices: List<AcDevice> = emptyList(),
@@ -30,12 +37,41 @@ data class SettingsUiState(
  */
 class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
-    private val _state = MutableStateFlow(
-        SettingsUiState(cloudLoggedIn = container.hasSavedUser()),
-    )
+    private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
+    // 仅保留最近一次的预览。切换设置子页不重算，改变色相或明暗时取消旧任务。
+    private var previewJob: Job? = null
+    private var previewKey: Pair<Float, Boolean>? = null
+    private val _previews = MutableStateFlow<Map<String, Triple<Color, Color, Color>>>(emptyMap())
+    val previews = _previews.asStateFlow()
+
+    fun preparePreviews(hue: Float, dark: Boolean) {
+        val key = hue to dark
+        if (previewKey == key) return
+        previewKey = key
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch {
+            _previews.value = withContext(Dispatchers.Default) {
+                ThemeEngine.STYLES.associateWith { style ->
+                    ensureActive()
+                    ThemeEngine.previewColors(hue, dark, style)
+                }
+            }
+        }
+    }
+
     init {
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                try {
+                    container.hasSavedUser()
+                } catch (_: java.security.GeneralSecurityException) {
+                    false // 系统密钥失效时允许重新登录。
+                }
+            }
+            _state.update { it.copy(checkingAccount = false, cloudLoggedIn = saved) }
+        }
         viewModelScope.launch {
             container.displayPrefs.collect { prefs ->
                 _state.update { it.copy(displayPrefs = prefs) }
