@@ -151,6 +151,7 @@ data class LanSession(
 )
 
 /** 局域网扫描发现的设备（未 bind，供首页设备分页展示与选择）。 */
+@kotlinx.serialization.Serializable
 data class LanDiscoveredDevice(
     val mac: String,
     val name: String,

@@ -9,7 +9,10 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.gree.remote.data.repo.LanDiscoveredDevice
 import com.gree.remote.ui.theme.DisplayPrefs
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -24,6 +27,7 @@ class PrefsStore(private val context: Context) {
     private object Keys {
         val CHANNEL_PREF = stringPreferencesKey("channel_pref") // lan / cloud / auto
         val LAST_MAC = stringPreferencesKey("last_mac")
+        val ADDED_DEVICES = stringPreferencesKey("added_lan_devices")
         val DEVICE_CACHE = stringPreferencesKey("device_cache")
         // 显示偏好（Shirone 风格全部选项）
         val DISPLAY_HUE = intPreferencesKey("display_hue")
@@ -54,6 +58,22 @@ class PrefsStore(private val context: Context) {
     }
 
     val deviceCache: Flow<String> = context.dataStore.data.map { it[Keys.DEVICE_CACHE] ?: "" }
+
+    private fun addedDevices(prefs: Preferences): List<LanDiscoveredDevice> =
+        prefs[Keys.ADDED_DEVICES]?.let { Json.decodeFromString<List<LanDiscoveredDevice>>(it) }.orEmpty()
+
+    val addedDevices: Flow<List<LanDiscoveredDevice>> = context.dataStore.data.map { addedDevices(it) }
+
+    // 扫描只更新已添加设备的地址，离线设备不从首页消失。
+    suspend fun updateDevices(found: List<LanDiscoveredDevice>, addNew: Boolean = false) {
+        context.dataStore.edit { prefs ->
+            val devices = addedDevices(prefs).associateBy { it.mac }.toMutableMap()
+            for (device in found) {
+                if (addNew || device.mac in devices) devices[device.mac] = device
+            }
+            prefs[Keys.ADDED_DEVICES] = Json.encodeToString(devices.values.toList())
+        }
+    }
 
     // ---- 显示偏好（Shirone 风格） ----
 

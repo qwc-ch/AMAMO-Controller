@@ -26,16 +26,26 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import com.gree.remote.ui.components.ChoiceStrip
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,52 +57,77 @@ import com.gree.remote.ui.components.StatusBadge
 import com.gree.remote.ui.components.StatusTone
 import com.gree.remote.ui.theme.PillShape
 
-private val settingsTabs = listOf("通用", "云端账号", "关于")
+enum class SettingsPage(val title: String, val icon: ImageVector) {
+    DISPLAY("主题配色", Icons.Filled.Settings),
+    ACCOUNT("账号登录", Icons.Filled.AccountCircle),
+    ABOUT("关于", Icons.Filled.Info),
+}
 
-/**
- * 设置页：内部三个子分页。
- * - 通用：动态取色（Material You）；
- * - 云端账号：登录/登出、云端设备列表；
- * - 关于：版本与参考实现。
- */
 @Composable
-fun SettingsScreen(vm: SettingsViewModel) {
+fun SettingsScreen(vm: SettingsViewModel, page: SettingsPage?, navigate: (SettingsPage?) -> Unit) {
     val s by vm.state.collectAsState()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-
     val sections = rememberSaveableStateHolder()
+    BackHandler(enabled = page != null) { navigate(null) }
     EditorialPage {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()),
-        ) {
-            sections.SaveableStateProvider(tab) {
-                Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                        .padding(vertical = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text("设置", style = MaterialTheme.typography.headlineLarge,
-                        color = MaterialTheme.colorScheme.primary)
-                    ChoiceStrip(settingsTabs, tab) { tab = it }
-                    when (tab) {
-                        0 -> GeneralTab(s, vm)
-                        1 -> CloudAccountTab(s, vm)
-                        else -> AboutTab()
+        sections.SaveableStateProvider(page?.name ?: "menu") {
+            Column(
+                modifier = Modifier.fillMaxSize()
+                    .padding(top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding())
+                    .verticalScroll(rememberScrollState()).padding(vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (page != null) {
+                        IconButton(onClick = { navigate(null) }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回设置")
+                        }
                     }
+                    Text(page?.title ?: "设置", style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { heading() })
+                }
+                when (page) {
+                    null -> SettingsMenu(s) { navigate(it) }
+                    SettingsPage.DISPLAY -> GeneralTab(s, vm)
+                    SettingsPage.ACCOUNT -> CloudAccountTab(s, vm)
+                    SettingsPage.ABOUT -> AboutTab()
                 }
             }
         }
     }
 
-    if (s.showLogin) {
+    if (page == SettingsPage.ACCOUNT && s.showLogin) {
         LoginDialog(
             busy = s.loginBusy,
             error = s.loginError,
             onLogin = vm::login,
             onDismiss = { vm.showLogin(false) },
         )
+    }
+}
+
+@Composable
+private fun SettingsMenu(state: SettingsUiState, onOpen: (SettingsPage) -> Unit) {
+    EditorialCard {
+        SettingsPage.entries.forEach { entry ->
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { onOpen(entry) }.padding(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(entry.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f)) {
+                    Text(entry.title, style = MaterialTheme.typography.titleMedium)
+                    val summary = when (entry) {
+                        SettingsPage.DISPLAY -> "颜色、背景、布局与动效"
+                        SettingsPage.ACCOUNT -> if (state.cloudLoggedIn) "已登录格力云" else "登录格力云，同步设备列表"
+                        SettingsPage.ABOUT -> "应用版本与致谢"
+                    }
+                    Text(summary, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            }
+        }
     }
 }
 

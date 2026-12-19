@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
@@ -114,6 +115,7 @@ data class AppDestination(val label: String, val icon: ImageVector)
 
 val AppDestinations = listOf(
     AppDestination("首页", Icons.Filled.Home),
+    AppDestination("添加设备", Icons.Filled.Add),
     AppDestination("设置", Icons.Filled.Settings),
 )
 
