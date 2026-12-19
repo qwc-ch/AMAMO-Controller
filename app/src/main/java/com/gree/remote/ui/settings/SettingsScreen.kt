@@ -42,9 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import com.gree.remote.ui.theme.isDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,12 +67,6 @@ enum class SettingsPage(val title: String, val icon: ImageVector) {
 fun SettingsScreen(vm: SettingsViewModel, page: SettingsPage?, navigate: (SettingsPage?) -> Unit) {
     val s by vm.state.collectAsState()
     val sections = rememberSaveableStateHolder()
-    if (page == null || page == SettingsPage.DISPLAY) {
-        val dark = isDarkTheme()
-        LaunchedEffect(vm, s.displayPrefs.hue, dark) {
-            vm.preparePreviews(s.displayPrefs.hue, dark)
-        }
-    }
     BackHandler(enabled = page != null) { navigate(null) }
     EditorialPage {
         sections.SaveableStateProvider(page?.name ?: "menu") {
@@ -127,11 +119,7 @@ private fun SettingsMenu(state: SettingsUiState, onOpen: (SettingsPage) -> Unit)
                     Text(entry.title, style = MaterialTheme.typography.titleMedium)
                     val summary = when (entry) {
                         SettingsPage.DISPLAY -> "颜色、背景、布局与动效"
-                        SettingsPage.ACCOUNT -> when {
-                            state.checkingAccount -> "正在读取账号状态…"
-                            state.cloudLoggedIn -> "已登录格力云"
-                            else -> "登录格力云，同步设备列表"
-                        }
+                        SettingsPage.ACCOUNT -> if (state.cloudLoggedIn) "已登录格力云" else "登录格力云，同步设备列表"
                         SettingsPage.ABOUT -> "应用版本与致谢"
                     }
                     Text(summary, style = MaterialTheme.typography.bodySmall,
@@ -147,11 +135,9 @@ private fun SettingsMenu(state: SettingsUiState, onOpen: (SettingsPage) -> Unit)
 
 @Composable
 private fun GeneralTab(s: SettingsUiState, vm: SettingsViewModel) {
-    val previews by vm.previews.collectAsState()
     SettingCard(title = "显示设置") {
         DisplaySettingsPanel(
             prefs = s.displayPrefs,
-            previews = previews,
             custom = s.displayCustom,
             dirty = vm.isDisplayDirty(),
             onCustomChange = vm::setDisplayCustom,
@@ -173,9 +159,7 @@ private fun GeneralTab(s: SettingsUiState, vm: SettingsViewModel) {
 @Composable
 private fun CloudAccountTab(s: SettingsUiState, vm: SettingsViewModel) {
     SettingCard(title = "格力云账号") {
-        if (s.checkingAccount) {
-            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-        } else if (!s.cloudLoggedIn) {
+        if (!s.cloudLoggedIn) {
             Text(
                 "未登录。局域网直连无需账号；登录仅用于同步云端设备列表。",
                 style = MaterialTheme.typography.bodyMedium,

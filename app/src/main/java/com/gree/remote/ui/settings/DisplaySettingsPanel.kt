@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.gree.remote.ui.components.SectionLabel
 import com.gree.remote.ui.theme.DisplayPrefs
 import com.gree.remote.ui.theme.ThemeEngine
+import com.gree.remote.ui.theme.isDarkTheme
 
 /**
  * 显示设置面板（对齐 Shirone DisplaySettings 的全部选项）：
@@ -43,7 +44,6 @@ import com.gree.remote.ui.theme.ThemeEngine
 @Composable
 fun DisplaySettingsPanel(
     prefs: DisplayPrefs,
-    previews: Map<String, Triple<Color, Color, Color>>,
     custom: Boolean,
     dirty: Boolean,
     onCustomChange: (Boolean) -> Unit,
@@ -91,7 +91,12 @@ fun DisplaySettingsPanel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(end = 12.dp),
                 )
-                val primary = previews[prefs.colorStyle]?.first ?: MaterialTheme.colorScheme.primary
+                val primary = ThemeEngine.colorScheme(
+                    hue = prefs.hue,
+                    isDark = isDarkTheme(),
+                    style = prefs.colorStyle,
+                    spec2025 = prefs.spec2025,
+                ).primary
                 Box(
                     Modifier
                         .size(28.dp)
@@ -110,15 +115,14 @@ fun DisplaySettingsPanel(
 
         // 2. 色彩样式：3×3 九宫格
         SettingBlock(title = "色彩样式") {
-            val scheme = MaterialTheme.colorScheme
-            val fallback = Triple(scheme.primary, scheme.secondary, scheme.tertiary)
+            val dark = isDarkTheme()
             val columns = ThemeEngine.STYLES.chunked(3)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 columns.forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { style ->
                             val index = ThemeEngine.STYLES.indexOf(style)
-                            val colors = previews[style] ?: fallback
+                            val colors = ThemeEngine.previewColors(prefs.hue, dark, style)
                             StyleCell(
                                 label = ThemeEngine.STYLE_LABELS[index],
                                 primary = colors.first,
