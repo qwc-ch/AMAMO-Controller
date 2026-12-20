@@ -265,29 +265,35 @@ private fun DrawScope.drawGeometric(brush: Brush, alpha: Float) {
     while (y < size.height + tile) {
         var x = -tile
         while (x < size.width + tile) {
-            diamond.reset().apply {
-                moveTo(x + 80f * u, y + 10f * u)
-                lineTo(x + 150f * u, y + 80f * u)
-                lineTo(x + 80f * u, y + 150f * u)
-                lineTo(x + 10f * u, y + 80f * u)
-                close()
-            }
+            diamond.rewind()
+            diamond.moveTo(x + 80f * u, y + 10f * u)
+            diamond.lineTo(x + 150f * u, y + 80f * u)
+            diamond.lineTo(x + 80f * u, y + 150f * u)
+            diamond.lineTo(x + 10f * u, y + 80f * u)
+            diamond.close()
             drawPath(diamond, brush, alpha = alpha * 0.9f, style = Stroke(1.5f * u))
             drawCircle(brush, 26f * u, Offset(x + 80f * u, y + 80f * u), alpha = alpha * 0.4f)
 
-            triangles[0].reset().apply {
-                moveTo(x, y); lineTo(x + 80f * u, y); lineTo(x, y + 80f * u); close()
-            }
-            triangles[1].reset().apply {
-                moveTo(x + 160f * u, y); lineTo(x + 80f * u, y); lineTo(x + 160f * u, y + 80f * u); close()
-            }
-            triangles[2].reset().apply {
-                moveTo(x, y + 160f * u); lineTo(x + 80f * u, y + 160f * u); lineTo(x, y + 80f * u); close()
-            }
-            triangles[3].reset().apply {
-                moveTo(x + 160f * u, y + 160f * u); lineTo(x + 80f * u, y + 160f * u)
-                lineTo(x + 160f * u, y + 80f * u); close()
-            }
+            triangles[0].rewind()
+            triangles[0].moveTo(x, y)
+            triangles[0].lineTo(x + 80f * u, y)
+            triangles[0].lineTo(x, y + 80f * u)
+            triangles[0].close()
+            triangles[1].rewind()
+            triangles[1].moveTo(x + 160f * u, y)
+            triangles[1].lineTo(x + 80f * u, y)
+            triangles[1].lineTo(x + 160f * u, y + 80f * u)
+            triangles[1].close()
+            triangles[2].rewind()
+            triangles[2].moveTo(x, y + 160f * u)
+            triangles[2].lineTo(x + 80f * u, y + 160f * u)
+            triangles[2].lineTo(x, y + 80f * u)
+            triangles[2].close()
+            triangles[3].rewind()
+            triangles[3].moveTo(x + 160f * u, y + 160f * u)
+            triangles[3].lineTo(x + 80f * u, y + 160f * u)
+            triangles[3].lineTo(x + 160f * u, y + 80f * u)
+            triangles[3].close()
             triangles.forEach { drawPath(it, brush, alpha = alpha * 0.25f) }
 
             drawCircle(brush, 12f * u, Offset(x, y + 80f * u), alpha = alpha * 0.6f, style = Stroke(1.2f * u))
