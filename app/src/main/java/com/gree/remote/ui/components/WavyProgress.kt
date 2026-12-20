@@ -1,11 +1,5 @@
 package com.gree.remote.ui.components
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -16,14 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -33,7 +23,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import com.gree.remote.ui.theme.LocalDisplayPrefs
 import kotlin.math.roundToInt
 
 /**
@@ -60,19 +49,7 @@ fun WavySlider(
     val active = scheme.primary
     val track = scheme.surfaceContainerHighest
     val ring = scheme.surfaceContainerLowest
-    val reduceMotion = LocalDisplayPrefs.current.reduceMotion
-
-    val transition = rememberInfiniteTransition(label = "wavy-progress")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "wavePhase",
-    )
-    val wavePhase = if (reduceMotion) 0f else phase
+    val wavePhase = rememberFlowPhase()
 
     val latestOnValueChange = rememberUpdatedState(onValueChange)
     val latestOnFinished = rememberUpdatedState(onValueChangeFinished)
@@ -173,37 +150,18 @@ fun WavySlider(
                     center = Offset(end - 2.dp.toPx(), centerY),
                 )
             }
-            // active 波浪：clip 到 head，波形以 40dp 每秒向左流动
+            // active 波浪：与其他调节条共用同一水流渲染，clip 到 head
             if (fraction > 0f) {
-                // Shirone 音乐播放器：波形整体向左流动，每秒移动一个波长（40dp），
-                // 路径过程控制点交替上下，形成持续摆动的水流感。
-                val controlY = (waveHeight - strokeWidth) * 1f
-                val phase = wavePhase * wavelength
-                val firstX = -wavelength * 2f - phase
-                val wave = Path().apply {
-                    moveTo(firstX, centerY)
-                    var anchorX = firstX + wavelength / 2f
-                    var controlX = firstX + wavelength / 4f
-                    var dir = 1f
-                    while (anchorX <= size.width + wavelength) {
-                        quadraticBezierTo(controlX, centerY + controlY * dir, anchorX, centerY)
-                        anchorX += wavelength / 2f
-                        controlX += wavelength / 2f
-                        dir = -dir
-                    }
-                }
-                clipRect(
-                    left = 0f,
-                    top = centerY - waveHeight,
-                    right = head,
-                    bottom = centerY + waveHeight,
-                ) {
-                    drawPath(
-                        path = wave,
-                        color = active,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                    )
-                }
+                drawFlowingWave(
+                    brush = androidx.compose.ui.graphics.SolidColor(active),
+                    startX = start,
+                    endX = head,
+                    centerY = centerY,
+                    phase = wavePhase,
+                    strokeWidth = strokeWidth,
+                    waveHeight = waveHeight,
+                    wavelength = wavelength,
+                )
                 // thumb
                 drawCircle(color = ring, radius = 5.dp.toPx(), center = Offset(head, centerY))
                 drawCircle(color = active, radius = 3.5.dp.toPx(), center = Offset(head, centerY))

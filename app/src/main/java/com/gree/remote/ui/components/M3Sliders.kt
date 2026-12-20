@@ -1,5 +1,11 @@
 package com.gree.remote.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -10,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -18,9 +25,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -31,16 +41,74 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.gree.remote.ui.theme.LocalDisplayPrefs
 import com.gree.remote.ui.theme.isDarkTheme
 import com.materialkolor.hct.Hct
 import kotlin.math.roundToInt
 
 /**
- * Shirone 音乐播放器里的两种滑条：
- * - [RainbowSlider]：色相条，彩虹轨道 + 白色矩形滑块（对应 Shirone Slider.svelte）；
- * - [TonalSlider]：浓度/音量条，4dp 细轨道 + 主题色圆点滑块（对应音乐播放器音量条）。
- *
- * 均保持 48dp 触摸高度，语义上暴露 progressBarRangeInfo 与 setProgress。
+ * 所有调节横条共用的水流相位：每秒移动一个波长（40dp），向左流动。
+ * 开启“减少运动”时固定为 0，波浪静止。
+ */
+@Composable
+internal fun rememberFlowPhase(): Float {
+    val reduceMotion = LocalDisplayPrefs.current.reduceMotion
+    val transition = rememberInfiniteTransition(label = "slider-flow")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "flowPhase",
+    )
+    return if (reduceMotion) 0f else phase
+}
+
+/**
+ * 在 [startX]..[endX] 区间画一条持续向左流动的波浪线（Shirone wavy 形态）：
+ * 控制点上下交替形成水流摆动，整条路径按相位左移，clip 只显示区间内部分。
+ */
+internal fun DrawScope.drawFlowingWave(
+    brush: Brush,
+    startX: Float,
+    endX: Float,
+    centerY: Float,
+    phase: Float,
+    strokeWidth: Float,
+    waveHeight: Float,
+    wavelength: Float,
+) {
+    if (endX <= startX) return
+    val controlY = (waveHeight - strokeWidth).coerceAtLeast(0f)
+    val shift = phase * wavelength
+    val firstX = startX - wavelength * 2f - shift
+    val wave = Path().apply {
+        moveTo(firstX, centerY)
+        var anchorX = firstX + wavelength / 2f
+        var controlX = firstX + wavelength / 4f
+        var dir = 1f
+        while (anchorX <= endX + wavelength) {
+            quadraticBezierTo(controlX, centerY + controlY * dir, anchorX, centerY)
+            anchorX += wavelength / 2f
+            controlX += wavelength / 2f
+            dir = -dir
+        }
+    }
+    clipRect(
+        left = startX,
+        top = centerY - waveHeight,
+        right = endX,
+        bottom = centerY + waveHeight,
+    ) {
+        drawPath(path = wave, brush = brush, style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
+    }
+}
+
+/**
+ * 主题色相条：彩虹轨道 + 白色矩形滑块。
+ * 彩虹轨道本身也用 Shirone 的水流波浪绘制，和其他调节条保持同一效果。
  */
 @Composable
 fun RainbowSlider(
@@ -60,10 +128,9 @@ fun RainbowSlider(
         (0..360 step 30).map { hue -> Color(Hct.from(hue.toDouble(), 22.0, tone).toInt()) }
     }
     val onSurface = MaterialTheme.colorScheme.onSurface
+    val flowPhase = rememberFlowPhase()
     val thumbWidth = 8.dp
     val thumbHeight = 16.dp
-    val trackHeight = 24.dp
-    val trackCorner = 8.dp
     val thumbCorner = 2.dp
 
     SliderSurface(
@@ -76,12 +143,16 @@ fun RainbowSlider(
         thumbInset = thumbWidth / 2f,
         stateText = "${value.roundToInt()}°",
         contentDescription = contentDescription,
-        drawTrack = { _, _, _ ->
-            drawRoundRect(
-                brush = Brush.horizontalGradient(colors, startX = 0f, endX = size.width),
-                topLeft = Offset(0f, (size.height - trackHeight.toPx()) / 2f),
-                size = Size(size.width, trackHeight.toPx()),
-                cornerRadius = CornerRadius(trackCorner.toPx(), trackCorner.toPx()),
+        drawTrack = { start, end, _ ->
+            drawFlowingWave(
+                brush = Brush.horizontalGradient(colors, startX = start, endX = end),
+                startX = start,
+                endX = end,
+                centerY = size.height / 2f,
+                phase = flowPhase,
+                strokeWidth = 6.dp.toPx(),
+                waveHeight = 10.dp.toPx(),
+                wavelength = 40.dp.toPx(),
             )
         },
         drawThumb = { center ->
@@ -107,6 +178,7 @@ fun RainbowSlider(
     )
 }
 
+/** 纹理浓度条：细轨道 + 水流波浪填充 + 圆点滑块（对齐音乐播放器音量条）。 */
 @Composable
 fun TonalSlider(
     value: Float,
@@ -119,6 +191,7 @@ fun TonalSlider(
     stateText: (Float) -> String = { it.toString() },
 ) {
     val scheme = MaterialTheme.colorScheme
+    val flowPhase = rememberFlowPhase()
     val trackHeight = 4.dp
     val thumbRadius = 4.dp
     val ringRadius = 5.dp
@@ -134,21 +207,28 @@ fun TonalSlider(
         stateText = stateText(value),
         contentDescription = contentDescription,
         drawTrack = { start, end, valueX ->
-            val y = size.height / 2f
+            val cy = size.height / 2f
             val x = valueX.coerceIn(start, end)
-            drawLine(
-                color = scheme.surfaceContainerHighest,
-                start = Offset(x, y),
-                end = Offset(end, y),
+            // 剩余轨道
+            if (x < end) {
+                drawLine(
+                    color = scheme.surfaceContainerHighest,
+                    start = Offset(x, cy),
+                    end = Offset(end, cy),
+                    strokeWidth = trackHeight.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+            // 已选部分：水流波浪
+            drawFlowingWave(
+                brush = SolidColor(scheme.primary),
+                startX = start,
+                endX = x,
+                centerY = cy,
+                phase = flowPhase,
                 strokeWidth = trackHeight.toPx(),
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = scheme.primary,
-                start = Offset(start, y),
-                end = Offset(x, y),
-                strokeWidth = trackHeight.toPx(),
-                cap = StrokeCap.Round,
+                waveHeight = 10.dp.toPx(),
+                wavelength = 40.dp.toPx(),
             )
         },
         drawThumb = { center ->
