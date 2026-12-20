@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -259,9 +262,20 @@ private fun SliderSurface(
     val latestOnValueChange = rememberUpdatedState(onValueChange)
     val latestRange = rememberUpdatedState(valueRange)
     val latestSteps = rememberUpdatedState(steps)
+    // 拖动时用本地即时值绘制拇指，不等 DataStore 异步回读，保证跟手；
+    // 松手后清空，回归外部 value（持久化结果）。
+    val dragState = remember { mutableStateOf<Float?>(null) }
+    // 外部值（DataStore 回读）追上拖动值后再释放预览，避免松手瞬间跳回旧位置。
+    LaunchedEffect(value) {
+        val dragged = dragState.value
+        if (dragged != null && kotlin.math.abs(value - dragged) < 0.01f) {
+            dragState.value = null
+        }
+    }
+    val displayValue = dragState.value ?: value
     val min = valueRange.start
     val max = valueRange.endInclusive
-    val fraction = if (max > min) ((value - min) / (max - min)).coerceIn(0f, 1f) else 0f
+    val fraction = if (max > min) ((displayValue - min) / (max - min)).coerceIn(0f, 1f) else 0f
 
     Box(
         modifier = modifier
@@ -284,7 +298,10 @@ private fun SliderSurface(
                                 } else {
                                     raw
                                 }
-                                latestOnValueChange.value(r.start + (r.endInclusive - r.start) * snapped)
+                                val newValue = r.start + (r.endInclusive - r.start) * snapped
+                                // 先更新本地即时值（同帧重绘，拇指立刻跟手指），再异步持久化。
+                                dragState.value = newValue
+                                latestOnValueChange.value(newValue)
                             }
 
                             apply(down.position.x)
