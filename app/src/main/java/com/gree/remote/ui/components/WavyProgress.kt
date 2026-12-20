@@ -175,9 +175,11 @@ fun WavySlider(
             }
             // active 波浪：clip 到 head，波形以 40dp 每秒向左流动
             if (fraction > 0f) {
+                // Shirone 音乐播放器：波形整体向左流动，每秒移动一个波长（40dp），
+                // 路径过程控制点交替上下，形成持续摆动的水流感。
                 val controlY = (waveHeight - strokeWidth) * 1f
                 val phase = wavePhase * wavelength
-                val firstX = -wavelength * 2f + phase
+                val firstX = -wavelength * 2f - phase
                 val wave = Path().apply {
                     moveTo(firstX, centerY)
                     var anchorX = firstX + wavelength / 2f
