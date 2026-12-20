@@ -16,8 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -51,19 +50,20 @@ import kotlin.math.roundToInt
  * 开启“减少运动”时固定为 0，波浪静止。
  */
 @Composable
-internal fun rememberFlowPhase(): Float {
+internal fun rememberFlowPhase(): State<Float> {
     val reduceMotion = LocalDisplayPrefs.current.reduceMotion
     val transition = rememberInfiniteTransition(label = "slider-flow")
-    val phase by transition.animateFloat(
+    // 以 State 形式返回，绘制阶段读取 .value：动画只触发重绘，不触发重组。
+    // reduceMotion 时 initial==target，值恒为 0，波浪静止。
+    return transition.animateFloat(
         initialValue = 0f,
-        targetValue = 1f,
+        targetValue = if (reduceMotion) 0f else 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "flowPhase",
     )
-    return if (reduceMotion) 0f else phase
 }
 
 /**
@@ -149,7 +149,7 @@ fun RainbowSlider(
                 startX = start,
                 endX = end,
                 centerY = size.height / 2f,
-                phase = flowPhase,
+                phase = flowPhase.value,
                 strokeWidth = 6.dp.toPx(),
                 waveHeight = 10.dp.toPx(),
                 wavelength = 40.dp.toPx(),
@@ -225,7 +225,7 @@ fun TonalSlider(
                 startX = start,
                 endX = x,
                 centerY = cy,
-                phase = flowPhase,
+                phase = flowPhase.value,
                 strokeWidth = trackHeight.toPx(),
                 waveHeight = 10.dp.toPx(),
                 wavelength = 40.dp.toPx(),

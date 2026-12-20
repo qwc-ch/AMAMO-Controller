@@ -157,7 +157,7 @@ fun WavySlider(
                     startX = start,
                     endX = head,
                     centerY = centerY,
-                    phase = wavePhase,
+                    phase = wavePhase.value,
                     strokeWidth = strokeWidth,
                     waveHeight = waveHeight,
                     wavelength = wavelength,
