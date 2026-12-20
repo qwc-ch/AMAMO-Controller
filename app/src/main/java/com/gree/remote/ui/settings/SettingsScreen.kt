@@ -144,9 +144,7 @@ private fun GeneralTab(s: SettingsUiState, vm: SettingsViewModel) {
     SettingCard(title = "显示设置") {
         DisplaySettingsPanel(
             prefs = s.displayPrefs,
-            custom = s.displayCustom,
             dirty = vm.isDisplayDirty(),
-            onCustomChange = vm::setDisplayCustom,
             onHueChange = vm::setDisplayHue,
             onStyleChange = vm::setDisplayStyle,
             onSpecChange = vm::setDisplaySpec2025,

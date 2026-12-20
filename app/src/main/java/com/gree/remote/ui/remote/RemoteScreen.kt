@@ -10,14 +10,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.gree.remote.ui.components.ChoiceStrip
+import com.gree.remote.ui.components.WavySlider
 import com.gree.remote.data.model.AcState
 import com.gree.remote.ui.components.EditorialCard
 import com.gree.remote.ui.components.SectionLabel
@@ -27,6 +27,7 @@ import com.gree.remote.ui.theme.ExpressiveMotion
 import com.gree.remote.ui.theme.LocalDisplayPrefs
 import com.gree.remote.ui.theme.PillShape
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** 模式：0 自动 / 1 制冷 / 2 除湿 / 3 送风 / 4 制热 */
 private val modes = listOf(0 to "自动", 1 to "制冷", 2 to "除湿", 3 to "送风", 4 to "制热")
@@ -177,12 +178,20 @@ private data class ToggleDef(
 private fun TempControlCard(vm: RemoteViewModel, st: AcState, busy: Boolean) {
     val step = if (st.supportsHalfDegree()) 0.5 else 1.0
     val current = st.decodedSetTemp()
-    val tempText = String.format(Locale.US, "%.1f", current).removeSuffix(".0")
+    // 拖动中只更新本地温度条显示，松手后才下发命令，避免 UDP 指令风暴。
+    var dragValue by remember { mutableStateOf<Float?>(null) }
+    // 命令下发期间保留拖动预览，busy 结束后再用设备回读值覆盖，避免滑块回跳。
+    LaunchedEffect(busy, current) {
+        if (!busy && dragValue != null) dragValue = null
+    }
+    val shown = dragValue ?: current.toFloat()
+    val tempText = String.format(Locale.US, "%.1f", shown).removeSuffix(".0")
+    val confirmedText = String.format(Locale.US, "%.1f", current).removeSuffix(".0")
 
-    // 温度变化时的弹跳强调（用户开启减少运动时直接跳过动画）
+    // 温度变化时的弹跳强调（用户开启减少运动时直接跳过动画）；仅对设备确认值弹跳。
     val displayPrefs = LocalDisplayPrefs.current
     val scale = remember { Animatable(1f) }
-    LaunchedEffect(tempText, displayPrefs.reduceMotion) {
+    LaunchedEffect(confirmedText, displayPrefs.reduceMotion) {
         if (displayPrefs.reduceMotion) {
             scale.snapTo(1f)
         } else {
@@ -200,19 +209,31 @@ private fun TempControlCard(vm: RemoteViewModel, st: AcState, busy: Boolean) {
         )
         val min = RemoteViewModel.MIN_TEMP
         val max = RemoteViewModel.MAX_TEMP
-        val ink = LocalContentColor.current
-        // 温标只读，刻度对应整度，圆点位置保留半度精度。
-        Canvas(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(20.dp)) {
-            val span = (max - min).toInt()
-            val x = size.width * ((current - min) / (max - min)).coerceIn(0.0, 1.0).toFloat()
-            for (i in 0..span) {
-                val tick = size.width * i / span
-                val h = if (i % 2 == 0) 6.dp.toPx() else 3.dp.toPx()
-                drawLine(ink.copy(alpha = if (tick <= x) 0.85f else 0.3f),
-                    Offset(tick, center.y - h), Offset(tick, center.y + h), 2.dp.toPx(), StrokeCap.Round)
-            }
-            drawCircle(ink, 7.dp.toPx(), Offset(x, center.y))
-        }
+        WavySlider(
+            value = shown,
+            onValueChange = { dragValue = it },
+            valueRange = min.toFloat()..max.toFloat(),
+            steps = if (st.supportsHalfDegree()) 27 else 13,
+            enabled = !busy,
+            contentDescription = "设定温度",
+            stateText = { String.format(Locale.US, "%.1f℃", it).removeSuffix(".0℃") + "℃" },
+            onValueChangeFinished = {
+                val target = dragValue
+                if (target != null) {
+                    val v = if (st.supportsHalfDegree()) {
+                        (target * 2f).roundToInt() / 2.0
+                    } else {
+                        target.roundToInt().toDouble()
+                    }
+                    if (v != current) {
+                        vm.setTemp(v)
+                    } else {
+                        dragValue = null
+                    }
+                }
+            },
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("${min.toInt()}℃", style = MaterialTheme.typography.labelMedium)
             st.decodedRoomTemp()?.let { Text("室温 $it℃", style = MaterialTheme.typography.labelLarge) }

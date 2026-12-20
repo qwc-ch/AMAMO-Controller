@@ -87,10 +87,8 @@ class AppContainer(context: Context) {
 
     // ---- 显示偏好（Shirone 风格全部选项） ----
 
-    val displayCustom: Flow<Boolean> = prefs.displayCustom
     val displayPrefs: Flow<DisplayPrefs> = prefs.displayPrefs
 
-    suspend fun setDisplayCustom(enabled: Boolean) = prefs.setDisplayCustom(enabled)
     suspend fun setDisplayHue(hue: Float) = prefs.setDisplayHue(hue)
     suspend fun setDisplayStyle(style: String) = prefs.setDisplayStyle(style)
     suspend fun setDisplaySpec2025(enabled: Boolean) = prefs.setDisplaySpec2025(enabled)

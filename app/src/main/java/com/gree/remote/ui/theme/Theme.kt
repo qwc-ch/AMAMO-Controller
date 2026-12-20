@@ -1,18 +1,13 @@
 package com.gree.remote.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.platform.LocalContext
 
 /**
- * 是否使用用户自定义 HCT 配色（Shirone 风格）。由 Theme 提供给整棵树，
- * 主题入口据此决定用 ThemeEngine 生成还是跟随系统 Material You。
+ * 用户当前的三层取色偏好（Shirone 风格），提供给整棵树供纹理/滑条/动效读取。
  */
 val LocalDisplayPrefs = staticCompositionLocalOf { DisplayPrefs() }
 
@@ -21,10 +16,9 @@ val LocalDisplayPrefs = staticCompositionLocalOf { DisplayPrefs() }
 fun isDarkTheme(): Boolean = isSystemInDarkTheme()
 
 /**
- * 主题入口：
- * - displayCustom=true：用用户选的色相/样式/spec 经 HCT 引擎生成 ColorScheme（Shirone 同源）；
- * - displayCustom=false 且 API 31+：跟随系统 Material You 动态取色；
- * - 其余：回落到 ThemeEngine 默认色相（250 / tonalSpot / 2021）。
+ * 主题入口：不再有品牌固定主题色，也不跟随系统壁纸。
+ * 始终用用户在设置里选的“三层取色”（色相 / 配色样式 / 颜色规格）经 HCT 引擎
+ * 生成整套 ColorScheme，进应用即生效、重启保持（Shirone 同源）。
  *
  * 形状/字阶/动效 token 不随配色变化。减少运动偏好通过 LocalDisplayPrefs 下发，
  * 各动画点读取它决定是否弹跳。
@@ -32,22 +26,15 @@ fun isDarkTheme(): Boolean = isSystemInDarkTheme()
 @Composable
 fun GreeRemoteTheme(
     displayPrefs: DisplayPrefs = DisplayPrefs(),
-    displayCustom: Boolean = false,
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
-    val useSystemDynamic = !displayCustom && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val colorScheme = when {
-        useSystemDynamic ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        else -> ThemeEngine.colorScheme(
-            hue = displayPrefs.hue,
-            isDark = darkTheme,
-            style = displayPrefs.colorStyle,
-            spec2025 = displayPrefs.spec2025,
-        )
-    }
+    val colorScheme = ThemeEngine.colorScheme(
+        hue = displayPrefs.hue,
+        isDark = darkTheme,
+        style = displayPrefs.colorStyle,
+        spec2025 = displayPrefs.spec2025,
+    )
 
     CompositionLocalProvider(LocalDisplayPrefs provides displayPrefs) {
         MaterialTheme(

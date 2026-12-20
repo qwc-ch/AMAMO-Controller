@@ -22,7 +22,6 @@ data class SettingsUiState(
     val loginError: String? = null,
     // 显示偏好（Shirone 风格全部选项）
     val displayPrefs: DisplayPrefs = DisplayPrefs(),
-    val displayCustom: Boolean = false,
 )
 
 /**
@@ -41,16 +40,10 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
                 _state.update { it.copy(displayPrefs = prefs) }
             }
         }
-        viewModelScope.launch {
-            container.displayCustom.collect { custom ->
-                _state.update { it.copy(displayCustom = custom) }
-            }
-        }
     }
 
     // ---- 显示偏好 ----
 
-    fun setDisplayCustom(enabled: Boolean) = viewModelScope.launch { container.setDisplayCustom(enabled) }
     fun setDisplayHue(hue: Float) = viewModelScope.launch { container.setDisplayHue(hue) }
     fun setDisplayStyle(style: String) = viewModelScope.launch { container.setDisplayStyle(style) }
     fun setDisplaySpec2025(enabled: Boolean) = viewModelScope.launch { container.setDisplaySpec2025(enabled) }
@@ -64,8 +57,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     /** 是否有偏离默认值的选择（控制重置按钮可见性）。 */
     fun isDisplayDirty(): Boolean {
         val s = _state.value
-        return s.displayCustom ||
-            s.displayPrefs != DisplayPrefs()
+        return s.displayPrefs != DisplayPrefs()
     }
 
     // ---- 云端账号 ----

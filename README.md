@@ -9,7 +9,7 @@
 - **云端登录/设备列表**（2025-08 起新协议）：grih.gree.com 请求/响应整体 AES-128-ECB + Base64，签名常量与端点已换代（见「云端协议」节）；云端「控制命令」端点待抓包定案。
 - **V1/V2 加密自动协商**：bind 按固件版本预判代际（>=1.21 优先 V2/AES-GCM），失败自动兜底另一代，适配新旧固件。
 - **多设备并行**：首页每台设备一个分页，每设备独立 UDP 客户端（`LanClientPool`），分页切走自动暂停轮询。
-- **Material 3 Expressive 设计**：HCT 生成的品牌蓝紫配色（回退方案）、表达力字阶/形状、spring 弹性动效（温度弹跳、扫描旋转）、Material You 动态取色（设置页可关）。
+- **Material 3 Expressive 设计**：无固定品牌色，主题始终由设置里的色相 / 配色样式 / 颜色规格三层取色实时生成（Shirone 同源 HCT）；表达力字阶/形状、spring 弹性动效（温度弹跳、扫描旋转）。
 - **免登录启动**：应用直达首页（局域网扫描 + 设备分页），云端登录改为设置页内的可选弹窗。
 - **云端签名**：2025-08 起新协议（AES-ECB 加密信封 + 新 appId/APP_HASH），已用 HTTP 探针验证签名链路；支持 402 自动重登。
 - **构建走云端 CI**（GitHub Actions / CNB），本地不装 Android 环境，push 即出 debug APK。
@@ -24,13 +24,13 @@ app/src/main/java/com/gree/remote/
 │   ├── lan/       # GreeLanClient（scan/bind/status/cmd）、LanClientPool（每设备一实例）、CipherV1/V2
 │   ├── cloud/     # CloudSigner、GreeCloudApi（Retrofit）、GreeCloudClient（402 重登）
 │   ├── repo/      # AcRepository（双通道策略、scanLan 纯扫描）
-│   └── storage/   # PrefsStore（DataStore，动态取色偏好）、SecureStorage（Keystore）
+│   └── storage/   # PrefsStore（DataStore，三层取色/纹理偏好）、SecureStorage（Keystore）
 └── ui/
     ├── GreeRemoteRoot.kt  # 底部导航（首页/设置）
     ├── home/      # 首页：局域网扫描 + 每设备一个分页（TabRow）内嵌遥控面板
     ├── remote/    # 遥控面板组件 + 每设备 ViewModel
-    ├── settings/  # 设置页：通用（动态取色）/ 云端账号 / 关于 三个子分页
-    └── theme/     # MD3E 主题（Color/Type/Shape/Motion）
+    ├── settings/  # 设置页：主题配色（色相/样式/规格）/ 账号 / 关于 子页
+    └── theme/     # MD3E 主题（ThemeEngine HCT 取色/Type/Shape/Motion）
 ```
 
 测试辅助脚本（本机回环，不接触真实空调）：`tools/mock_device.mjs`（模拟 V1/V2 两台设备）、

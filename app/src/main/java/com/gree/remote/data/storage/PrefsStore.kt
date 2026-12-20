@@ -38,7 +38,6 @@ class PrefsStore(private val context: Context) {
         val DISPLAY_TEXTURE = stringPreferencesKey("display_texture")
         val DISPLAY_TEXTURE_OPACITY = floatPreferencesKey("display_texture_opacity")
         val DISPLAY_REDUCE_MOTION = booleanPreferencesKey("display_reduce_motion")
-        val DISPLAY_CUSTOM = booleanPreferencesKey("display_custom") // 是否使用自定义配色（关闭则系统动态色）
     }
 
     val channelPref: Flow<String> = context.dataStore.data.map { it[Keys.CHANNEL_PREF] ?: "auto" }
@@ -76,13 +75,6 @@ class PrefsStore(private val context: Context) {
     }
 
     // ---- 显示偏好（Shirone 风格） ----
-
-    /** 是否使用用户自定义 HCT 配色；false 时跟随系统 Material You（API 31+）。 */
-    val displayCustom: Flow<Boolean> = context.dataStore.data.map { it[Keys.DISPLAY_CUSTOM] ?: false }
-
-    suspend fun setDisplayCustom(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.DISPLAY_CUSTOM] = enabled }
-    }
 
     /** 全部显示偏好，缺失字段回落到 DisplayPrefs 默认值。 */
     val displayPrefs: Flow<DisplayPrefs> = context.dataStore.data.map { p ->
@@ -133,7 +125,6 @@ class PrefsStore(private val context: Context) {
     /** 一键重置全部显示偏好（含自定义开关）为默认。 */
     suspend fun resetDisplayPrefs() {
         context.dataStore.edit { p ->
-            p[Keys.DISPLAY_CUSTOM] = false
             p[Keys.DISPLAY_HUE] = DisplayPrefs.HUE_DEFAULT.toInt()
             p[Keys.DISPLAY_STYLE] = DisplayPrefs.STYLE_DEFAULT
             p[Keys.DISPLAY_SPEC_2025] = DisplayPrefs.SPEC_DEFAULT_2025

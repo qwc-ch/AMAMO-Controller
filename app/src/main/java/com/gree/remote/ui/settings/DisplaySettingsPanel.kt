@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,7 +29,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.gree.remote.ui.components.RainbowSlider
 import com.gree.remote.ui.components.SectionLabel
+import com.gree.remote.ui.components.TonalSlider
 import com.gree.remote.ui.theme.DisplayPrefs
 import com.gree.remote.ui.theme.ThemeEngine
 import com.gree.remote.ui.theme.isDarkTheme
@@ -43,9 +44,7 @@ import com.gree.remote.ui.theme.isDarkTheme
 @Composable
 fun DisplaySettingsPanel(
     prefs: DisplayPrefs,
-    custom: Boolean,
     dirty: Boolean,
-    onCustomChange: (Boolean) -> Unit,
     onHueChange: (Float) -> Unit,
     onStyleChange: (String) -> Unit,
     onSpecChange: (Boolean) -> Unit,
@@ -58,18 +57,7 @@ fun DisplaySettingsPanel(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
 
-        // 顶部：自定义配色开关 + 重置
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("自定义主题配色", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (custom) "使用下方色相/样式/规格生成配色" else "跟随系统壁纸（Material You）",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(checked = custom, onCheckedChange = onCustomChange)
-        }
+        // 顶部：重置（主题始终由下方色相/样式/规格三层取色直接生成）
         TextButton(
             onClick = onReset,
             enabled = dirty,
@@ -98,11 +86,12 @@ fun DisplaySettingsPanel(
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
                 )
             }
-            Slider(
+            RainbowSlider(
                 value = prefs.hue,
                 onValueChange = onHueChange,
                 valueRange = 0f..360f,
                 steps = 71, // 每 5 度一档
+                contentDescription = "主题色相",
             )
         }
 
@@ -192,10 +181,12 @@ fun DisplaySettingsPanel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Slider(
+            TonalSlider(
                 value = prefs.textureOpacity,
                 onValueChange = onTextureOpacityChange,
                 valueRange = 0f..1f,
+                contentDescription = "纹理浓度",
+                stateText = { "${(it * 100).toInt()}%" },
             )
         }
 

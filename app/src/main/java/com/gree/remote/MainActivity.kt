@@ -21,8 +21,7 @@ class MainActivity : ComponentActivity() {
         val app = application as GreeRemoteApp
         setContent {
             val displayPrefs by app.container.displayPrefs.collectAsState(initial = DisplayPrefs())
-            val displayCustom by app.container.displayCustom.collectAsState(initial = false)
-            GreeRemoteTheme(displayPrefs = displayPrefs, displayCustom = displayCustom) {
+            GreeRemoteTheme(displayPrefs = displayPrefs) {
                 val windowSizeClass = calculateWindowSizeClass(this)
                 GreeRemoteRoot(app.container, windowSizeClass)
             }

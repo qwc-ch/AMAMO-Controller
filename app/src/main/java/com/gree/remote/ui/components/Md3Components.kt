@@ -70,7 +70,7 @@ fun AdaptiveAppScaffold(
     val sides = if (useRail) WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom else WindowInsetsSides.Horizontal
     Row(
         modifier = modifier.fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(MaterialTheme.colorScheme.surface)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),
     ) {
         if (useRail) {
@@ -92,7 +92,7 @@ fun AdaptiveAppScaffold(
 
         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                AppBackdrop(modifier = Modifier.fillMaxSize())
+                AppBackdrop(modifier = Modifier.matchParentSize())
                 content()
             }
             if (!useRail) {
