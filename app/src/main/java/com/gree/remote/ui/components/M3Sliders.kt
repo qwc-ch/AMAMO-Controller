@@ -19,9 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -107,7 +105,7 @@ internal fun DrawScope.drawFlowingWave(
 }
 
 /**
- * 主题色相条：彩虹轨道 + 白色矩形滑块。
+ * 主题色相条：彩虹波浪轨道 + 圆点指示。
  * 彩虹轨道本身也用 Shirone 的水流波浪绘制，和其他调节条保持同一效果。
  */
 @Composable
@@ -129,9 +127,7 @@ fun RainbowSlider(
     }
     val onSurface = MaterialTheme.colorScheme.onSurface
     val flowPhase = rememberFlowPhase()
-    val thumbWidth = 8.dp
-    val thumbHeight = 16.dp
-    val thumbCorner = 2.dp
+    val thumbRadius = 6.dp
 
     SliderSurface(
         value = value,
@@ -140,7 +136,7 @@ fun RainbowSlider(
         steps = steps,
         enabled = enabled,
         modifier = modifier,
-        thumbInset = thumbWidth / 2f,
+        thumbInset = thumbRadius,
         stateText = "${value.roundToInt()}°",
         contentDescription = contentDescription,
         drawTrack = { start, end, _ ->
@@ -156,22 +152,16 @@ fun RainbowSlider(
             )
         },
         drawThumb = { center ->
-            val w = thumbWidth.toPx()
-            val h = thumbHeight.toPx()
-            val topLeft = Offset(center.x - w / 2f, center.y - h / 2f)
-            val corner = CornerRadius(thumbCorner.toPx(), thumbCorner.toPx())
-            val thumbSize = Size(w, h)
-            drawRoundRect(
-                color = Color.White.copy(alpha = 0.72f),
-                topLeft = topLeft,
-                size = thumbSize,
-                cornerRadius = corner,
+            // 主题色位置用一个圆点指示，停在当前色相位置（对齐音乐播放器 thumb）。
+            drawCircle(
+                color = Color.White.copy(alpha = 0.92f),
+                radius = thumbRadius.toPx(),
+                center = center,
             )
-            drawRoundRect(
-                color = onSurface.copy(alpha = 0.35f),
-                topLeft = topLeft,
-                size = thumbSize,
-                cornerRadius = corner,
+            drawCircle(
+                color = onSurface.copy(alpha = 0.45f),
+                radius = thumbRadius.toPx(),
+                center = center,
                 style = Stroke(width = 1.dp.toPx()),
             )
         },
